@@ -1,0 +1,33 @@
+# Photos directory
+photos/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# SSL certificates (optional, uncomment if you don't want to track them)
+# cert.pem
+# key.pem
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment (optional, uncomment if you don't want to track it)
+# .env

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camera Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #00d4ff;
+        }
+        .status {
+            text-align: center;
+            padding: 10px;
+            background: #16213e;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .status span {
+            color: #4ecca3;
+        }
+        .video-container {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        .video-container h2 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+        #video-stream {
+            width: 100%;
+            max-width: 800px;
+            border-radius: 8px;
+            display: block;
+            margin: 0 auto;
+            background: #000;
+        }
+        .photos-section {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        .photos-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .photos-header h2 {
+            color: #00d4ff;
+            font-size: 1.2em;
+        }
+        .photos-header .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .date-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .date-selector label {
+            color: #aaa;
+            font-size: 0.9em;
+        }
+        .date-selector select {
+            background: #1a1a2e;
+            color: #eee;
+            border: 1px solid #333;
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-size: 1em;
+            cursor: pointer;
+            min-width: 200px;
+        }
+        .date-selector select:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+        .photos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .photo-item {
+            background: #1a1a2e;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+        .photo-item:hover {
+            transform: scale(1.05);
+        }
+        .photo-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            cursor: pointer;
+        }
+        .photo-item .info {
+            padding: 10px;
+            font-size: 0.8em;
+            color: #aaa;
+        }
+        .no-photos {
+            text-align: center;
+            color: #666;
+            padding: 40px;
+        }
+        .btn {
+            background: #00d4ff;
+            color: #1a1a2e;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn:hover {
+            background: #00a8cc;
+        }
+        .btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        #loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal img {
+            max-width: 90%;
+            max-height: 80%;
+            border-radius: 8px;
+        }
+        .modal-info {
+            color: #aaa;
+            margin-top: 15px;
+            text-align: center;
+        }
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            color: white;
+            font-size: 30px;
+            cursor: pointer;
+        }
+        .modal-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            color: white;
+            font-size: 40px;
+            cursor: pointer;
+            padding: 20px;
+            user-select: none;
+        }
+        .modal-nav:hover {
+            color: #00d4ff;
+        }
+        .modal-prev {
+            left: 10px;
+        }
+        .modal-next {
+            right: 10px;
+        }
+        .stats {
+            font-size: 0.9em;
+            color: #888;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Camera Monitor</h1>
+
+        <div class="status">
+            Status: <span id="status">Connected</span> |
+            Photos: <span id="photo-count">0</span> |
+            Showing: <span id="showing-count">0</span> |
+            Last Update: <span id="last-update">-</span>
+        </div>
+
+        <div class="video-container">
+            <h2>Live Stream</h2>
+            <img id="video-stream" src="/stream" alt="Video Stream">
+        </div>
+
+        <div class="photos-section">
+            <div class="photos-header">
+                <h2>Motion Detection History (5 Days)</h2>
+                <div class="controls">
+                    <span class="stats" id="stats"></span>
+                    <button class="btn" onclick="loadDates()">Refresh</button>
+                </div>
+            </div>
+            <div class="date-selector">
+                <label for="date-select">Select Date:</label>
+                <select id="date-select" onchange="loadPhotosByDate()">
+                    <option value="">Loading dates...</option>
+                </select>
+            </div>
+            <div id="photos-container">
+                <div id="loading">Select a date to view photos</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal">
+        <span class="modal-close" onclick="closeModal()">&times;</span>
+        <span class="modal-nav modal-prev" onclick="navigateModal(-1)">&#10094;</span>
+        <span class="modal-nav modal-next" onclick="navigateModal(1)">&#10095;</span>
+        <img id="modal-img" src="" alt="Full size photo">
+        <div class="modal-info" id="modal-info"></div>
+    </div>
+
+    <script>
+        let currentPhotos = [];
+        let datesList = [];
+        let currentDate = '';
+        let currentModalIndex = -1;
+
+        function formatDateDisplay(dateStr) {
+            // dateStr format: 20260213
+            const year = dateStr.substring(0, 4);
+            const month = dateStr.substring(4, 6);
+            const day = dateStr.substring(6, 8);
+            const date = new Date(year, month - 1, day);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            const checkDate = new Date(date);
+            checkDate.setHours(0, 0, 0, 0);
+
+            if (checkDate.getTime() === today.getTime()) {
+                return `Today (${year}-${month}-${day})`;
+            } else if (checkDate.getTime() === yesterday.getTime()) {
+                return `Yesterday (${year}-${month}-${day})`;
+            } else {
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                return date.toLocaleDateString('zh-CN', options);
+            }
+        }
+
+        function renderPhotos(photos) {
+            const container = document.getElementById('photos-container');
+            container.innerHTML = '';
+
+            if (photos.length === 0) {
+                container.innerHTML = '<div class="no-photos">No motion photos for this date.</div>';
+                return;
+            }
+
+            const grid = document.createElement('div');
+            grid.className = 'photos-grid';
+
+            photos.forEach((photo, index) => {
+                const photoHtml = `
+                    <div class="photo-item">
+                        <img src="/photos/${photo.filename}"
+                             alt="${photo.filename}"
+                             loading="lazy"
+                             onclick="openModal('${photo.filename}', ${index})"
+                             onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22150%22><rect fill=%22%23333%22 width=%22200%22 height=%22150%22/><text fill=%22%23666%22 x=%2250%%22 y=%2250%%22 text-anchor=%22middle%22>Error</text></svg>'">
+                        <div class="info">
+                            ${new Date(photo.timestamp).toLocaleTimeString()}<br>
+                            ${(photo.size / 1024).toFixed(1)} KB
+                        </div>
+                    </div>
+                `;
+                grid.insertAdjacentHTML('beforeend', photoHtml);
+            });
+
+            container.appendChild(grid);
+            document.getElementById('showing-count').textContent = photos.length;
+        }
+
+        function loadDates() {
+            fetch('/photos/dates')
+                .then(response => response.json())
+                .then(dates => {
+                    datesList = dates;
+                    const select = document.getElementById('date-select');
+                    select.innerHTML = '<option value="">-- Select Date --</option>';
+
+                    let totalCount = 0;
+                    dates.forEach(item => {
+                        totalCount += item.count;
+                        const option = document.createElement('option');
+                        option.value = item.date;
+                        option.textContent = `${formatDateDisplay(item.date)} (${item.count} photos)`;
+                        select.appendChild(option);
+                    });
+
+                    document.getElementById('photo-count').textContent = totalCount;
+                    document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+                    document.getElementById('stats').textContent = `${dates.length} days, ${totalCount} photos`;
+
+                    // Auto select today if available
+                    const today = new Date();
+                    const todayStr = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+                    if (dates.some(d => d.date === todayStr)) {
+                        select.value = todayStr;
+                        loadPhotosByDate();
+                    }
+                })
+                .catch(error => {
+                    console.error('Failed to load dates:', error);
+                    document.getElementById('status').textContent = 'Error';
+                    document.getElementById('date-select').innerHTML = '<option value="">Failed to load dates</option>';
+                });
+        }
+
+        function loadPhotosByDate() {
+            const select = document.getElementById('date-select');
+            const date = select.value;
+
+            if (!date) {
+                document.getElementById('photos-container').innerHTML =
+                    '<div class="no-photos">Select a date to view photos</div>';
+                document.getElementById('showing-count').textContent = '0';
+                return;
+            }
+
+            currentDate = date;
+            document.getElementById('photos-container').innerHTML = '<div id="loading">Loading photos...</div>';
+
+            fetch(`/photos/date/${date}`)
+                .then(response => response.json())
+                .then(photos => {
+                    currentPhotos = photos;
+                    renderPhotos(photos);
+                })
+                .catch(error => {
+                    console.error('Failed to load photos:', error);
+                    document.getElementById('photos-container').innerHTML =
+                        '<div class="no-photos">Failed to load photos. Please check if the server is running.</div>';
+                });
+        }
+
+        function openModal(filename, index) {
+            currentModalIndex = index;
+            document.getElementById('modal-img').src = `/photos/${filename}`;
+            const photo = currentPhotos[index];
+            document.getElementById('modal-info').textContent =
+                `${new Date(photo.timestamp).toLocaleString()} - ${(photo.size / 1024).toFixed(1)} KB`;
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function navigateModal(direction) {
+            const newIndex = currentModalIndex + direction;
+            if (newIndex >= 0 && newIndex < currentPhotos.length) {
+                currentModalIndex = newIndex;
+                const photo = currentPhotos[newIndex];
+                document.getElementById('modal-img').src = `/photos/${photo.filename}`;
+                document.getElementById('modal-info').textContent =
+                    `${new Date(photo.timestamp).toLocaleString()} - ${(photo.size / 1024).toFixed(1)} KB`;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        document.getElementById('modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeModal();
+            } else if (e.key === 'ArrowLeft') {
+                navigateModal(-1);
+            } else if (e.key === 'ArrowRight') {
+                navigateModal(1);
+            }
+        });
+
+        // Initial load
+        loadDates();
+
+        // Auto refresh dates every 30 seconds
+        setInterval(loadDates, 30000);
+
+        // Handle stream errors
+        document.getElementById('video-stream').onerror = function() {
+            document.getElementById('status').textContent = 'Stream Error - Retrying...';
+            setTimeout(() => {
+                this.src = '/stream?' + new Date().getTime();
+                document.getElementById('status').textContent = 'Connected';
+            }, 2000);
+        };
+    </script>
+</body>
+</html>
